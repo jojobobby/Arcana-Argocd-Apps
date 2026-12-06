@@ -1,0 +1,41 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: accounts
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    namespace: accounts
+    server: https://kubernetes.default.svc
+  # Tidan Games accounts (OpenID Connect provider, sign in with an emailed code or Google)
+  # from jojobobby/tidan-accounts (Both/TidanAccounts), chart in deploy/, served at
+  # account.tidangames.com for both the production and development game sites. Data in the
+  # shared Postgres (database tidangames). Secrets ghcr-pull, accounts-env and accounts-google
+  # (optional) are created out of band in namespace accounts (see the repo's
+  # deploy/secret.example.yaml). A record account.tidangames.com -> 147.135.8.100.
+  source:
+    repoURL: git@github.com:jojobobby/tidan-accounts.git
+    targetRevision: main
+    path: deploy
+    helm:
+      releaseName: accounts
+      valueFiles:
+        - values.yaml
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ApplyOutOfSyncOnly=true
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m
+  revisionHistoryLimit: 5
