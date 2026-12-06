@@ -26,6 +26,11 @@ spec:
         - values.yaml
         - values.development.yaml
   syncPolicy:
+    # Asks for the shared ghcr-pull Secret (Argocd external-secrets, ClusterExternalSecret): Everlume's images are
+    # ghcr.io/jojobobby/everlume-*.
+    managedNamespaceMetadata:
+      labels:
+        tidangames.com/ghcr-pull: "true"
     automated:
       prune: true
       selfHeal: true
