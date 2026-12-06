@@ -1,0 +1,50 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: everlume-prod
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    namespace: everlume-production
+    server: https://kubernetes.default.svc
+  # Single Helm chart in the Everlume repo at k8s/Chart.yaml. ArgoCD
+  # renders it with the base values plus the prod overlay; the CI
+  # deploy job rewrites values.production.yaml image tags on each push
+  # (only while the repository variable EVERLUME_DEPLOY is 'true').
+  source:
+    repoURL: git@github.com:jojobobby/Everlume.git
+    targetRevision: main
+    path: k8s
+    helm:
+      releaseName: everlume
+      valueFiles:
+        - values.yaml
+        - values.production.yaml
+  syncPolicy:
+    # Asks for the shared ghcr-pull Secret (Argocd external-secrets, ClusterExternalSecret): Everlume's images are
+    # ghcr.io/jojobobby/everlume-*.
+    managedNamespaceMetadata:
+      labels:
+        tidangames.com/ghcr-pull: "true"
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ApplyOutOfSyncOnly=true
+      # Client-side apply, not server-side. Server-side apply uses
+      # strategic-merge with containerPort as the merge key on the
+      # ports list: renaming or renumbering ports leaves phantom
+      # entries that fail validation with "Duplicate value: appserver".
+      # Client-side `kubectl apply -f` overwrites the spec verbatim.
+      - ServerSideApply=false
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m
+  revisionHistoryLimit: 5
