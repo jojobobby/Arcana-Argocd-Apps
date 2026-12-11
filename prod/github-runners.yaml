@@ -10,7 +10,8 @@ spec:
   destination:
     namespace: github-runners
     server: https://kubernetes.default.svc
-  # Runner pools (one per repo, label github-runners) + shared rootless BuildKit. Needs Secret github-runners/github-runners-token.
+  # Runner pools (one per repo, label github-runners) + shared rootless BuildKit. The runner token comes from
+  # OpenBao (tidan/arcana/ci/github-runners) through an ExternalSecret in the chart.
   # Chart at runners/ in jojobobby/github-runners (Both/GithubRunners).
   source:
     repoURL: git@github.com:jojobobby/github-runners.git
