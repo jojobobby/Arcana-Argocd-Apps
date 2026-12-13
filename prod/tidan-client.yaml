@@ -1,0 +1,46 @@
+# DRAFT kept in jojobobby/Tidan-Client. To register it, copy this file into jojobobby/Arcana-Argocd-Apps prod/
+# (the app-of-apps picks it up). That is the owner's call: see deploy/README.md.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tidan-client
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    namespace: tidan-client
+    server: https://kubernetes.default.svc
+  # Tidan Client's service (src/Tidan.Client.Api) from jojobobby/Tidan-Client, chart in deploy/chart, served at
+  # client.tidangames.com. Every Secret is made by External Secrets from the chart; no Secret is created by hand.
+  # CI bumps image.tag in deploy/chart/values-prod.yaml on every push to main. A record client.tidangames.com -> 147.135.8.100.
+  source:
+    repoURL: git@github.com:jojobobby/Tidan-Client.git
+    targetRevision: main
+    path: deploy/chart
+    helm:
+      releaseName: tidan-client
+      valueFiles:
+        - values.yaml
+        - values-prod.yaml
+  syncPolicy:
+    # Asks for the shared ghcr-pull Secret (Argocd external-secrets, ClusterExternalSecret): the image is
+    # ghcr.io/jojobobby/tidan-client-api.
+    managedNamespaceMetadata:
+      labels:
+        tidangames.com/ghcr-pull: "true"
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ApplyOutOfSyncOnly=true
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m
+  revisionHistoryLimit: 5
